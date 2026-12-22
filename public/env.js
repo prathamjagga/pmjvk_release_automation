@@ -16,7 +16,7 @@ envForm.addEventListener("submit", async (event) => {
   envBtn.disabled = true;
 
   try {
-    const res = await fetch("/api/env", {
+    const res = await fetch("/release_automation/api/env", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ target, key, value }),

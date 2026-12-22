@@ -5,7 +5,9 @@ const os = require("os");
 const path = require("path");
 
 const app = express();
+const router = express.Router();
 const PORT = Number(process.env.PORT) || 3005;
+const BASE_PATH = "/release_automation";
 const HOME = os.homedir();
 
 const TARGETS = {
@@ -49,7 +51,10 @@ let busy = false;
 const sseClients = new Set();
 
 app.use(express.json({ limit: "32kb" }));
-app.use(express.static(path.join(__dirname, "public")));
+app.get(BASE_PATH, (_req, res) => {
+  res.redirect(`${BASE_PATH}/`);
+});
+router.use(express.static(path.join(__dirname, "public")));
 
 function sendEvent(payload) {
   const data = `data: ${JSON.stringify(payload)}\n\n`;
@@ -170,11 +175,11 @@ function appendEnvVar(targetKey, key, value) {
   return envPath;
 }
 
-app.get("/api/status", (_req, res) => {
+router.get("/api/status", (_req, res) => {
   res.json({ busy });
 });
 
-app.get("/api/events", (req, res) => {
+router.get("/api/events", (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
@@ -187,7 +192,7 @@ app.get("/api/events", (req, res) => {
   });
 });
 
-app.post("/api/deploy", async (req, res) => {
+router.post("/api/deploy", async (req, res) => {
   const targetKey = req.body?.target;
   const environment = req.body?.environment || "qa";
 
@@ -221,7 +226,7 @@ app.post("/api/deploy", async (req, res) => {
   }
 });
 
-app.post("/api/env", (req, res) => {
+router.post("/api/env", (req, res) => {
   const targetKey = req.body?.target;
   const key = String(req.body?.key || "").trim();
   const value = String(req.body?.value ?? "");
@@ -254,6 +259,8 @@ app.post("/api/env", (req, res) => {
   }
 });
 
+app.use(BASE_PATH, router);
+
 app.listen(PORT, () => {
-  console.log(`PMJVK release automation running at http://localhost:${PORT}`);
+  console.log(`PMJVK release automation running at http://localhost:${PORT}${BASE_PATH}/`);
 });

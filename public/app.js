@@ -21,7 +21,7 @@ function appendLog(line) {
   logsEl.scrollTop = logsEl.scrollHeight;
 }
 
-const events = new EventSource("/api/events");
+const events = new EventSource("/release_automation/api/events");
 events.onopen = () => {
   streamReady = true;
   setBusy(busy);
@@ -42,7 +42,7 @@ events.onerror = () => {
 
 async function refreshStatus() {
   try {
-    const res = await fetch("/api/status");
+    const res = await fetch("/release_automation/api/status");
     const data = await res.json();
     setBusy(Boolean(data.busy));
   } catch (_err) {
@@ -63,7 +63,7 @@ deployForm.addEventListener("submit", async (event) => {
   setBusy(true);
 
   try {
-    const res = await fetch("/api/deploy", {
+    const res = await fetch("/release_automation/api/deploy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ target, environment: "qa" }),
