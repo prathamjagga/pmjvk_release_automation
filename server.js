@@ -51,8 +51,8 @@ let busy = false;
 const sseClients = new Set();
 
 app.use(express.json({ limit: "32kb" }));
-app.get(BASE_PATH, (_req, res) => {
-  res.redirect(`${BASE_PATH}/`);
+router.get("/", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 router.use(express.static(path.join(__dirname, "public")));
 
