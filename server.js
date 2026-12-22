@@ -115,8 +115,8 @@ async function fetchGithubUser(accessToken) {
 }
 
 const TARGETS = {
-  pmjvk_pms_backend: {
-    label: "pmjvk_pms_backend",
+  "pmjvk-pms-backend": {
+    label: "pmjvk-pms-backend",
     cwd: path.join(HOME, "pmjvk-pms-backend"),
     envFile: path.join(HOME, "pmjvk-pms-backend", ".env"),
     commands: [
@@ -126,8 +126,8 @@ const TARGETS = {
       { display: "pm2 restart pms-backend", cmd: "pm2", args: ["restart", "pms-backend"] },
     ],
   },
-  pmjvk_fms_ms: {
-    label: "pmjvk_fms_ms",
+  "pmjvk-fms-ms": {
+    label: "pmjvk-fms-ms",
     cwd: path.join(HOME, "pmjvk-fms-ms"),
     envFile: path.join(HOME, "pmjvk-fms-ms", ".env"),
     commands: [
@@ -137,12 +137,12 @@ const TARGETS = {
       { display: "pm2 restart fms-backend", cmd: "pm2", args: ["restart", "fms-backend"] },
     ],
   },
-  pmjvk_pms_frontend: {
-    label: "pmjvk_pms_frontend",
-    cwd: path.join(HOME, "pmjvk_pms_frontend"),
-    envFile: path.join(HOME, "pmjvk_pms_frontend", ".env"),
+  "pmjvk-pms-frontend": {
+    label: "pmjvk-pms-frontend",
+    cwd: path.join(HOME, "pmjvk-pms-frontend"),
+    envFile: path.join(HOME, "pmjvk-pms-frontend", ".env"),
     commands: [
-      { display: "cd ~/pmjvk_pms_frontend", skip: true },
+      { display: "cd ~/pmjvk-pms-frontend", skip: true },
       { display: 'git pull origin "QA"', cmd: "git", args: ["pull", "origin", "QA"] },
       { display: "npm run build", cmd: "npm", args: ["run", "build"] },
     ],
