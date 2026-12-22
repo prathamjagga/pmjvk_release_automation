@@ -8,6 +8,10 @@
   </head>
   <body>
     <main class="page">
+      <div class="auth-bar">
+        <span>Signed in as <strong id="auth-user"></strong></span>
+        <a href="/release_automation/auth/logout">Logout</a>
+      </div>
       <h1>PMJVK Release Automation</h1>
       <p class="subtitle">QA server deployments</p>
 
@@ -45,6 +49,7 @@
       </p>
     </main>
 
+    <script src="/release_automation/auth.js"></script>
     <script src="/release_automation/app.js"></script>
   </body>
 </html>

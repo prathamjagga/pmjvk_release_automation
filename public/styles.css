@@ -60,6 +60,34 @@ form {
   height: 42px;
 }
 
+.auth-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: #52606d;
+}
+
+.auth-bar a,
+.github-login {
+  color: #0b6bcb;
+}
+
+.github-login {
+  display: inline-block;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #0b6bcb;
+  color: #fff;
+  text-decoration: none;
+}
+
+.login-error {
+  margin: 0 0 12px;
+  color: #9b1c1c;
+}
+
 .footer-link {
   margin: 8px 0 0;
 }

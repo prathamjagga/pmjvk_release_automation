@@ -21,6 +21,10 @@ envForm.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ target, key, value }),
     });
+    if (res.status === 401) {
+      window.location.href = "/release_automation/login";
+      return;
+    }
     const data = await res.json();
     alert(data.message || (data.ok ? "Env variable appended" : "Failed to append env variable"));
     if (data.ok) {

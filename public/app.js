@@ -43,6 +43,10 @@ events.onerror = () => {
 async function refreshStatus() {
   try {
     const res = await fetch("/release_automation/api/status");
+    if (res.status === 401) {
+      window.location.href = "/release_automation/login";
+      return;
+    }
     const data = await res.json();
     setBusy(Boolean(data.busy));
   } catch (_err) {
@@ -68,6 +72,10 @@ deployForm.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ target, environment: "qa" }),
     });
+    if (res.status === 401) {
+      window.location.href = "/release_automation/login";
+      return;
+    }
     const data = await res.json();
     alert(data.message || (data.ok ? "Deployment succeeded" : "Deployment failed"));
   } catch (err) {

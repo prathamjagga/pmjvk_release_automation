@@ -1,14 +1,118 @@
 const express = require("express");
+const session = require("express-session");
 const { spawn } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+
+loadEnvFile();
 
 const app = express();
 const router = express.Router();
 const PORT = Number(process.env.PORT) || 3005;
 const BASE_PATH = "/release_automation";
 const HOME = os.homedir();
+const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || "";
+const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || "";
+const GITHUB_CALLBACK_URL = process.env.GITHUB_CALLBACK_URL || "";
+const SESSION_SECRET = process.env.SESSION_SECRET || "";
+const ALLOWED_GITHUB_USERS = String(process.env.ALLOWED_GITHUB_USERS || "")
+  .split(",")
+  .map((name) => name.trim().toLowerCase())
+  .filter(Boolean);
+
+function loadEnvFile() {
+  const envPath = path.join(__dirname, ".env");
+  if (!fs.existsSync(envPath)) return;
+
+  const text = fs.readFileSync(envPath, "utf8");
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    let value = line.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+function isAllowedUsername(username) {
+  return ALLOWED_GITHUB_USERS.includes(String(username || "").toLowerCase());
+}
+
+function requireAuth(req, res, next) {
+  const username = req.session?.username;
+  if (username && isAllowedUsername(username)) return next();
+
+  if (req.path.startsWith("/api/")) {
+    return res.status(401).json({ ok: false, message: "Authentication required" });
+  }
+
+  return res.redirect(`${BASE_PATH}/login`);
+}
+
+function assertAuthConfig() {
+  const missing = [
+    ["GITHUB_CLIENT_ID", GITHUB_CLIENT_ID],
+    ["GITHUB_CLIENT_SECRET", GITHUB_CLIENT_SECRET],
+    ["GITHUB_CALLBACK_URL", GITHUB_CALLBACK_URL],
+    ["SESSION_SECRET", SESSION_SECRET],
+  ]
+    .filter(([, value]) => !value)
+    .map(([key]) => key);
+
+  if (ALLOWED_GITHUB_USERS.length === 0) missing.push("ALLOWED_GITHUB_USERS");
+
+  if (missing.length > 0) {
+    throw new Error(`Missing required auth config: ${missing.join(", ")}`);
+  }
+}
+
+async function exchangeGithubCode(code) {
+  const response = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      client_id: GITHUB_CLIENT_ID,
+      client_secret: GITHUB_CLIENT_SECRET,
+      code,
+      redirect_uri: GITHUB_CALLBACK_URL,
+    }),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.access_token) {
+    throw new Error(data.error_description || "GitHub token exchange failed");
+  }
+  return data.access_token;
+}
+
+async function fetchGithubUser(accessToken) {
+  const response = await fetch("https://api.github.com/user", {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${accessToken}`,
+      "User-Agent": "pmjvk-release-automation",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch GitHub user");
+  }
+
+  return response.json();
+}
 
 const TARGETS = {
   pmjvk_pms_backend: {
@@ -50,7 +154,95 @@ const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 let busy = false;
 const sseClients = new Set();
 
+assertAuthConfig();
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "32kb" }));
+app.use(
+  session({
+    name: "release_automation.sid",
+    secret: SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      path: BASE_PATH,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: "auto",
+    },
+  })
+);
+
+router.get("/login", (req, res) => {
+  if (req.session?.username && isAllowedUsername(req.session.username)) {
+    return res.redirect(`${BASE_PATH}/`);
+  }
+  res.sendFile(path.join(__dirname, "public", "login.html"));
+});
+
+router.get("/login.js", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "login.js"));
+});
+
+router.get("/styles.css", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "styles.css"));
+});
+
+router.get("/auth/github", (req, res) => {
+  const state = crypto.randomBytes(16).toString("hex");
+  req.session.oauthState = state;
+
+  const params = new URLSearchParams({
+    client_id: GITHUB_CLIENT_ID,
+    redirect_uri: GITHUB_CALLBACK_URL,
+    scope: "read:user",
+    state,
+  });
+
+  req.session.save(() => {
+    res.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
+  });
+});
+
+router.get("/auth/github/callback", async (req, res) => {
+  const { code, state } = req.query;
+
+  if (!code || !state || state !== req.session.oauthState) {
+    return res.redirect(`${BASE_PATH}/login?error=oauth`);
+  }
+
+  delete req.session.oauthState;
+
+  try {
+    const accessToken = await exchangeGithubCode(String(code));
+    const user = await fetchGithubUser(accessToken);
+    const username = String(user.login || "");
+
+    if (!isAllowedUsername(username)) {
+      req.session.destroy(() => {});
+      return res.redirect(`${BASE_PATH}/login?error=denied`);
+    }
+
+    req.session.username = username;
+    return req.session.save(() => {
+      res.redirect(`${BASE_PATH}/`);
+    });
+  } catch (_err) {
+    return res.redirect(`${BASE_PATH}/login?error=oauth`);
+  }
+});
+
+router.get("/auth/logout", (req, res) => {
+  req.session.destroy(() => {
+    res.redirect(`${BASE_PATH}/login`);
+  });
+});
+
+router.use(requireAuth);
+
+router.get("/api/me", (req, res) => {
+  res.json({ username: req.session.username });
+});
+
 router.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
