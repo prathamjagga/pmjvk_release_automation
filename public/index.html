@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PMJVK Release Automation</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <h1>PMJVK Release Automation</h1>
+      <p class="subtitle">QA server deployments</p>
+
+      <section class="card">
+        <h2>Deploy</h2>
+        <form id="deploy-form" class="deploy-form">
+          <div class="field">
+            <label for="target">Application</label>
+            <select id="target" name="target" required>
+              <option value="">Select application</option>
+              <option value="pmjvk_pms_backend">pmjvk_pms_backend</option>
+              <option value="pmjvk_fms_ms">pmjvk_fms_ms</option>
+              <option value="pmjvk_pms_frontend">pmjvk_pms_frontend</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="environment">Environment</label>
+            <select id="environment" name="environment" disabled>
+              <option value="qa" selected>qa</option>
+            </select>
+          </div>
+
+          <button id="deploy-btn" type="submit">Deploy</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Deployment logs</h2>
+        <pre id="logs" class="logs">Waiting for a deployment...</pre>
+      </section>
+
+      <p class="footer-link">
+        <a href="/env.html">Append env variable</a>
+      </p>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
